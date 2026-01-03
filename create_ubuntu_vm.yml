@@ -1,0 +1,57 @@
+---
+# Proxmox APIを使用してUbuntu VMを作成するPlaybook
+- name: Create Ubuntu VM on Proxmox
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    vm_name: "ubuntu-vm-01"
+    vm_id: 100
+    vm_cores: 2
+    vm_memory: 4096  # MB
+    vm_disk_size: "32G"
+    vm_template: "ubuntu-2404-cloud"  # Cloud-initテンプレート
+
+  tasks:
+    - name: Create VM from template (clone)
+      community.general.proxmox_kvm:
+        api_host: "{{ proxmox_api_host }}"
+        api_user: "{{ proxmox_api_user }}"
+        api_token_id: "{{ proxmox_api_token_id }}"
+        api_token_secret: "{{ proxmox_api_token_secret }}"
+        node: "{{ proxmox_node }}"
+        name: "{{ vm_name }}"
+        vmid: "{{ vm_id }}"
+        clone: "{{ vm_template }}"
+        full: true
+        storage: "{{ vm_storage }}"
+        timeout: 300
+      register: vm_result
+
+    - name: Configure VM hardware
+      community.general.proxmox_kvm:
+        api_host: "{{ proxmox_api_host }}"
+        api_user: "{{ proxmox_api_user }}"
+        api_token_id: "{{ proxmox_api_token_id }}"
+        api_token_secret: "{{ proxmox_api_token_secret }}"
+        node: "{{ proxmox_node }}"
+        vmid: "{{ vm_id }}"
+        cores: "{{ vm_cores }}"
+        memory: "{{ vm_memory }}"
+        update: true
+      when: vm_result.changed
+
+    - name: Start VM
+      community.general.proxmox_kvm:
+        api_host: "{{ proxmox_api_host }}"
+        api_user: "{{ proxmox_api_user }}"
+        api_token_id: "{{ proxmox_api_token_id }}"
+        api_token_secret: "{{ proxmox_api_token_secret }}"
+        node: "{{ proxmox_node }}"
+        vmid: "{{ vm_id }}"
+        state: started
+
+    - name: Display VM info
+      ansible.builtin.debug:
+        msg: "VM {{ vm_name }} (ID: {{ vm_id }}) has been created and started"
